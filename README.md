@@ -1,6 +1,6 @@
 # Movie Library
 
-A full-stack movie library application built with ASP.NET Core Web API and React. The application supports user authentication, role-based authorization, movie management, publishing, and movie comments.
+A full-stack movie library application built with ASP.NET Core Web API and React. The application supports user authentication, role-based authorization, movie management, publishing, movie comments, advanced movie search, and pagination.
 
 ## Technologies
 
@@ -75,6 +75,20 @@ MovieLibrary/
 - Managers and administrators can manage movie publishing according to authorization policies
 - Administrators have permission to delete movies
 
+### Movie Search and Pagination
+- A single search endpoint with optional query parameters
+- Search by movie ID, name, genre, release year, country, and keyword
+- Multiple search parameters can be combined in one request
+- All provided filters are combined using AND logic
+- Keyword searches in the movie name or description
+- Missing parameters do not restrict search results
+- Pagination using `Page` and `PageSize`
+- Default page number: 1
+- Default page size: 10 movies
+- Maximum page size: 50 movies
+
+Search conditions are constructed in the business logic layer and passed to the repository as an `Expression<Func<Movie, bool>>` predicate.
+
 ### Movie Comments
 - Create and retrieve movie comments
 - Update and delete comments
@@ -100,6 +114,8 @@ The backend follows a layered architecture:
 
 Controllers communicate with business services through interfaces. Services use repositories to access the database. AutoMapper handles object mapping between domain models, DTOs, and API contracts.
 
+Movie search conditions are dynamically constructed in the service layer using expression trees and passed to the repository for database querying.
+
 Dependencies are registered through ASP.NET Core Dependency Injection.
 
 ## Requirements
@@ -116,8 +132,8 @@ Before running the project, install:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Amber-XD/ASP_HW_13-MovieLibrary-.git
-cd ASP_HW_13-MovieLibrary-
+git clone https://github.com/Amber-XD/ASP_HW_14-MovieLibrary-.git
+cd ASP_HW_14-MovieLibrary-
 ```
 
 ### 2. Configure the database
@@ -187,11 +203,61 @@ Make sure the frontend API base URL matches the backend address.
 |---|---|---|
 | GET | `/api/Movie` | Retrieve available movies |
 | GET | `/api/Movie/{id}` | Retrieve a movie by ID |
+| GET | `/api/Movie/search` | Search movies with optional filters and pagination |
 | POST | `/api/Movie` | Create a movie |
 | PUT | `/api/Movie/{id}` | Update a movie |
 | DELETE | `/api/Movie/{id}` | Delete a movie |
 | PATCH | `/api/Movie/{id}/publish` | Publish a movie |
 | PATCH | `/api/Movie/{id}/unpublish` | Unpublish a movie |
+
+### Movie Search Parameters
+
+The `GET /api/Movie/search` endpoint supports the following optional query parameters:
+
+| Parameter | Type | Description |
+|---|---|---|
+| `Id` | int | Search by movie ID |
+| `Name` | string | Search by movie name |
+| `Genre` | string | Search by genre |
+| `ReleaseYear` | int | Search by release year |
+| `Country` | string | Search by country |
+| `Keyword` | string | Search in movie name or description |
+| `Page` | int | Page number (default: 1) |
+| `PageSize` | int | Number of results per page (default: 10, maximum: 50) |
+
+All supplied search filters are combined using AND logic. The keyword condition matches either the movie name or description.
+
+### Search Examples
+
+Search by release year:
+
+```http
+GET /api/Movie/search?ReleaseYear=1999
+```
+
+Search by name:
+
+```http
+GET /api/Movie/search?Name=Matrix
+```
+
+Search by genre and release year:
+
+```http
+GET /api/Movie/search?Genre=Sci-Fi&ReleaseYear=1999
+```
+
+Search by keyword:
+
+```http
+GET /api/Movie/search?Keyword=simulation
+```
+
+Search with pagination:
+
+```http
+GET /api/Movie/search?Page=2&PageSize=5
+```
 
 ### Movie Comments
 
@@ -225,7 +291,14 @@ Verified functionality includes:
 - Request validation
 - Role-based authorization
 - React integration with the backend API
-- Retrieving and displaying 10 movies in the frontend
+- Movie search without query parameters
+- Movie search using individual filters
+- Movie search using multiple combined filters
+- Keyword search in movie names and descriptions
+- Search returning an empty result when no movies match
+- Pagination using a custom page size
+- Default pagination returning 10 movies
+- Maximum page size configuration
 
 ## Author
 
