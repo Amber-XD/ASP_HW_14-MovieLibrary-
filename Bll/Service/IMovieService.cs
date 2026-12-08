@@ -16,8 +16,7 @@ namespace Bll.Service
         Task<MovieDto?> GetPublishedMovieByIdAsync(int id);
 
         Task<List<MovieDto>> SearchPublishedMoviesAsync(
-            MovieSearchField field,
-            string value);
+            MovieSearchParameters parameters);
 
         Task UpdateMovieAsync(Movie movie);
 
@@ -27,4 +26,5 @@ namespace Bll.Service
 
         Task UnpublishMovieAsync(int id);
     }
+
 }

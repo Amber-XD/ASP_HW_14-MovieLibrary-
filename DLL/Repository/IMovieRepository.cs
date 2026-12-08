@@ -1,11 +1,15 @@
-﻿using DLL.Queries;
+﻿using System.Linq.Expressions;
+using DLL.Queries;
 using Domain.Models;
 
 namespace DLL.Repository
 {
     public interface IMovieRepository : IRepository<Movie>
     {
-        List<Movie> SearchByFilter(MovieFilter movieFilter);
+        Task<List<Movie>> SearchAsync(
+            Expression<Func<Movie, bool>> predicate,
+            int page,
+            int pageSize);
 
         Task DeleteByIdAsync(int id);
 
@@ -15,4 +19,5 @@ namespace DLL.Repository
 
         Task<Movie?> GetPublishedByIdAsync(int id);
     }
+
 }

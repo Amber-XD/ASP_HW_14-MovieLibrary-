@@ -1,4 +1,4 @@
-﻿
+﻿using System.Linq.Expressions;
 using DLL.Context;
 using DLL.Queries;
 using Domain.Models;
@@ -75,32 +75,18 @@ namespace DLL.Repository
                 .FirstOrDefaultAsync(m => m.Id == id && m.IsPublished);
         }
 
-        public List<Movie> SearchByFilter(MovieFilter movieFilter)
+        public async Task<List<Movie>> SearchAsync(
+            Expression<Func<Movie, bool>> predicate,
+            int page,
+            int pageSize)
         {
-            var query = context.Movies.AsQueryable();
-
-            if (movieFilter.Id.HasValue)
-                query = query.Where(m => m.Id == movieFilter.Id.Value);
-
-            if (!string.IsNullOrEmpty(movieFilter.Name))
-                query = query.Where(m => m.Name.Contains(movieFilter.Name));
-
-            if (!string.IsNullOrEmpty(movieFilter.Genre))
-                query = query.Where(m => m.Genre == movieFilter.Genre);
-
-            if (movieFilter.ReleaseYear.HasValue)
-                query = query.Where(m => m.ReleaseYear == movieFilter.ReleaseYear.Value);
-
-            if (!string.IsNullOrEmpty(movieFilter.Description))
-                query = query.Where(m => m.Description.Contains(movieFilter.Description));
-
-            if (!string.IsNullOrEmpty(movieFilter.Keyword))
-                query = query.Where(m => m.Keyword.Contains(movieFilter.Keyword));
-
-            if (!string.IsNullOrEmpty(movieFilter.Country))
-                query = query.Where(m => m.Country == movieFilter.Country);
-
-            return query.ToList();
+            return await context.Movies
+                .AsNoTracking()
+                .Where(predicate)
+                .OrderBy(m => m.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
         }
 
         public async Task SaveChangesAsync()
@@ -108,4 +94,5 @@ namespace DLL.Repository
             await context.SaveChangesAsync();
         }
     }
+
 }

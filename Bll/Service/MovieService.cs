@@ -1,4 +1,4 @@
-﻿
+﻿using System.Linq.Expressions;
 using AutoMapper;
 using Bll.DTO;
 using DLL.Repository;
@@ -6,13 +6,17 @@ using Domain.Models;
 
 namespace Bll.Service
 {
-    public class MovieService(IMovieRepository _movieRepository, IMapper _mapper) : IMovieService
+    public class MovieService(
+        IMovieRepository _movieRepository,
+        IMapper _mapper) : IMovieService
     {
         public async Task<List<MovieDto>> GetAllMoviesAsync() =>
-            _mapper.Map<List<MovieDto>>(await _movieRepository.GetAllAsync());
+            _mapper.Map<List<MovieDto>>(
+                await _movieRepository.GetAllAsync());
 
         public async Task<MovieDto?> GetMovieByIdAsync(int id) =>
-            _mapper.Map<MovieDto>(await _movieRepository.GetByIdAsync(id));
+            _mapper.Map<MovieDto>(
+                await _movieRepository.GetByIdAsync(id));
 
         public async Task AddMovieAsync(Movie movie)
         {
@@ -33,28 +37,74 @@ namespace Bll.Service
         }
 
         public async Task<List<MovieDto>> SearchPublishedMoviesAsync(
-            MovieSearchField field,
-            string value)
+            MovieSearchParameters parameters)
         {
-            if (string.IsNullOrWhiteSpace(value))
-                return new List<MovieDto>();
+            int page = Math.Max(parameters.Page, 1);
 
-            value = value.ToLower();
+            int pageSize = parameters.PageSize <= 0
+                ? 10
+                : Math.Min(parameters.PageSize, 50);
 
-            var movies = await _movieRepository.GetPublishedMoviesAsync();
+            Expression<Func<Movie, bool>> predicate =
+                movie => movie.IsPublished;
 
-            var result = movies.Where(m => field switch
+            if (parameters.Id.HasValue)
             {
-                MovieSearchField.Name => m.Name.ToLower().Contains(value),
-                MovieSearchField.Genre => m.Genre.ToLower().Contains(value),
-                MovieSearchField.Director => m.Director.ToLower().Contains(value),
-                MovieSearchField.Year => m.ReleaseYear.ToString().Contains(value),
-                MovieSearchField.Country => m.Country.ToLower().Contains(value),
-                MovieSearchField.Keyword => m.Keyword.ToLower().Contains(value),
-                _ => false
-            }).ToList();
+                predicate = And(
+                    predicate,
+                    movie => movie.Id == parameters.Id.Value);
+            }
 
-            return _mapper.Map<List<MovieDto>>(result);
+            if (!string.IsNullOrWhiteSpace(parameters.Name))
+            {
+                var name = parameters.Name.Trim();
+
+                predicate = And(
+                    predicate,
+                    movie => movie.Name.Contains(name));
+            }
+
+            if (!string.IsNullOrWhiteSpace(parameters.Genre))
+            {
+                var genre = parameters.Genre.Trim();
+
+                predicate = And(
+                    predicate,
+                    movie => movie.Genre.Contains(genre));
+            }
+
+            if (parameters.ReleaseYear.HasValue)
+            {
+                predicate = And(
+                    predicate,
+                    movie => movie.ReleaseYear == parameters.ReleaseYear.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(parameters.Country))
+            {
+                var country = parameters.Country.Trim();
+
+                predicate = And(
+                    predicate,
+                    movie => movie.Country.Contains(country));
+            }
+
+            if (!string.IsNullOrWhiteSpace(parameters.Keyword))
+            {
+                var keyword = parameters.Keyword.Trim();
+
+                predicate = And(
+                    predicate,
+                    movie => movie.Name.Contains(keyword) ||
+                             movie.Description.Contains(keyword));
+            }
+
+            var movies = await _movieRepository.SearchAsync(
+                predicate,
+                page,
+                pageSize);
+
+            return _mapper.Map<List<MovieDto>>(movies);
         }
 
         public async Task UpdateMovieAsync(Movie movie)
@@ -89,6 +139,37 @@ namespace Bll.Service
 
             movie.IsPublished = false;
             await _movieRepository.SaveChangesAsync();
+        }
+
+        private static Expression<Func<Movie, bool>> And(
+            Expression<Func<Movie, bool>> first,
+            Expression<Func<Movie, bool>> second)
+        {
+            var parameter = Expression.Parameter(typeof(Movie), "movie");
+
+            var firstBody = new ReplaceParameterVisitor(
+                first.Parameters[0],
+                parameter).Visit(first.Body);
+
+            var secondBody = new ReplaceParameterVisitor(
+                second.Parameters[0],
+                parameter).Visit(second.Body);
+
+            return Expression.Lambda<Func<Movie, bool>>(
+                Expression.AndAlso(firstBody!, secondBody!),
+                parameter);
+        }
+
+        private class ReplaceParameterVisitor(
+            ParameterExpression oldParameter,
+            ParameterExpression newParameter) : ExpressionVisitor
+        {
+            protected override Expression VisitParameter(ParameterExpression node)
+            {
+                return node == oldParameter
+                    ? newParameter
+                    : base.VisitParameter(node);
+            }
         }
     }
 }
